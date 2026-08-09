@@ -46,6 +46,19 @@ const createPoliceIcon = () =>
     popupAnchor: [0, -16],
   });
 
+const createHospitalIcon = () =>
+  L.divIcon({
+    className: "custom-div-icon",
+    html: `<div style="position:relative; width:32px; height:32px; display:flex; align-items:center; justify-content:center;">
+      <div style="position:relative; width:26px; height:26px; background:#10b981; border:2.5px solid #ffffff; border-radius:50%; box-shadow:0 0 16px rgba(16,185,129,1); display:flex; align-items:center; justify-content:center;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      </div>
+    </div>`,
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+    popupAnchor: [0, -16],
+  });
+
 if (typeof window !== "undefined") {
   window.L = L;
   try {
@@ -53,36 +66,6 @@ if (typeof window !== "undefined") {
   } catch (e) {
     // ignore server-side require
   }
-}
-
-// ─── Generate Wide-Area Multi-Zone Heatmap Clusters ────────────────────────
-function generateWideAreaHotspots(center) {
-  const cLat = center[0] || 19.2045;
-  const cLng = center[1] || 72.871;
-
-  const clusters = [
-    { offsetLat: 0.000, offsetLng: 0.000, count: 45, spread: 0.008, baseIntensity: 0.90 }, // Crime Scene Core
-    { offsetLat: 0.025, offsetLng: 0.012, count: 35, spread: 0.014, baseIntensity: 0.75 }, // Highway Exit (North)
-    { offsetLat: -0.022, offsetLng: -0.010, count: 35, spread: 0.012, baseIntensity: 0.65 }, // Transit Hub (South)
-    { offsetLat: -0.008, offsetLng: -0.028, count: 30, spread: 0.015, baseIntensity: 0.60 }, // Commercial Zone (West)
-    { offsetLat: 0.018, offsetLng: 0.025, count: 25, spread: 0.010, baseIntensity: 0.70 }, // Forest/Tunnel Bypass (East)
-    { offsetLat: 0.045, offsetLng: -0.015, count: 25, spread: 0.018, baseIntensity: 0.50 }, // District Boundary
-  ];
-
-  const points = [];
-  clusters.forEach((cluster) => {
-    for (let i = 0; i < cluster.count; i++) {
-      const angle = (i / cluster.count) * 2 * Math.PI;
-      const radius = (Math.sin(i * 3.7) * 0.5 + 0.5) * cluster.spread;
-      points.push({
-        lat: cLat + cluster.offsetLat + Math.sin(angle) * radius,
-        lng: cLng + cluster.offsetLng + Math.cos(angle) * radius,
-        intensity: Math.min(1.0, Math.max(0.2, cluster.baseIntensity + Math.cos(i) * 0.15)),
-      });
-    }
-  });
-
-  return points;
 }
 
 // ─── HeatmapLayer ─────────────────────────────────────────────────────────────
@@ -112,8 +95,7 @@ function HeatmapLayer({ points = [], center = [19.2045, 72.871] }) {
       heatRef.current = null;
     }
 
-    const widePoints = generateWideAreaHotspots(center);
-    const sourcePoints = Array.isArray(points) && points.length > 0 ? [...points, ...widePoints] : widePoints;
+    const sourcePoints = Array.isArray(points) ? points : [];
 
     const draw = () => {
       const leaflet = window.L || L;
@@ -159,8 +141,12 @@ function HeatmapLayer({ points = [], center = [19.2045, 72.871] }) {
   }, [map, points, center]);
 
   useEffect(() => () => {
-    if (heatRef.current && map?.hasLayer(heatRef.current)) {
-      map.removeLayer(heatRef.current);
+    try {
+      if (heatRef.current && map) {
+        map.removeLayer(heatRef.current);
+      }
+    } catch (e) {
+      console.warn("[Heatmap] cleanup failed:", e);
     }
   }, [map]);
 
@@ -186,6 +172,7 @@ const Legend = () => (
       { color: "bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]", label: "Crime Scene" },
       { color: "bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.8)]", label: "Surveillance Node" },
       { color: "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.8)]", label: "Police Station" },
+      { color: "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]", label: "Hospital Node" },
     ].map(({ color, label }) => (
       <div key={label} className="flex items-center gap-2">
         <div className={`w-3 h-3 rounded-full border border-white/30 ${color}`} />
@@ -206,48 +193,20 @@ export default function MapView({
   center = [19.2045, 72.871],
   markers = [],
   hotspots = [],
+  onGenerateLetter = () => {},
 }) {
   const cLat = parseFloat(center[0] || 19.2045);
   const cLng = parseFloat(center[1] || 72.871);
 
   // Build combined markers list guaranteed to have accurate surveillance & police pins
   const combinedMarkers = useMemo(() => {
-    const existing = Array.isArray(markers) ? markers.filter((m) => m && m.lat != null && m.lng != null) : [];
-
-    // Localized tactical surveillance nodes and police stations around cLat, cLng
-    const fallbackNodes = [
-      { name: "Samta Nagar Central Police Station", type: "Police Station", lat: cLat + 0.0072, lng: cLng + 0.0051, distance_meters: 850 },
-      { name: "Kasturba Marg Police Sub-Station", type: "Police Station", lat: cLat - 0.0115, lng: cLng - 0.0082, distance_meters: 1400 },
-      { name: "Traffic Control Police Post", type: "Police Station", lat: cLat + 0.0035, lng: cLng - 0.0064, distance_meters: 650 },
-      { name: "Traffic Signal CCTV (Main Intersection)", type: "Surveillance Node", lat: cLat - 0.0028, lng: cLng + 0.0042, distance_meters: 380 },
-      { name: "HDFC Bank ATM Counter Surveillance", type: "Surveillance Node", lat: cLat + 0.0021, lng: cLng - 0.0035, distance_meters: 290 },
-      { name: "Metro Station Entrance Gate 2 CCTV", type: "Surveillance Node", lat: cLat - 0.0045, lng: cLng - 0.0031, distance_meters: 520 },
-      { name: "Commercial Complex Perimeter CCTV", type: "Surveillance Node", lat: cLat + 0.0068, lng: cLng - 0.0058, distance_meters: 820 },
-      { name: "HP Petrol Pump Forecourt CCTV", type: "Surveillance Node", lat: cLat - 0.0062, lng: cLng + 0.0075, distance_meters: 940 },
-      { name: "SBI Bank Entrance CCTV", type: "Surveillance Node", lat: cLat + 0.0041, lng: cLng + 0.0028, distance_meters: 480 },
-      { name: "Highway Flyover Camera Node", type: "Surveillance Node", lat: cLat + 0.0125, lng: cLng + 0.0094, distance_meters: 1600 },
-      { name: "Residential Complex Main Gate Camera", type: "Surveillance Node", lat: cLat - 0.0039, lng: cLng + 0.0022, distance_meters: 410 },
-    ];
-
-    // If existing markers has fewer than 4 items, merge fallback nodes
-    if (existing.length < 4) {
-      const merged = [...existing];
-      fallbackNodes.forEach((node) => {
-        const isDuplicate = merged.some(
-          (m) => Math.abs(parseFloat(m.lat) - node.lat) < 0.0008 && Math.abs(parseFloat(m.lng) - node.lng) < 0.0008
-        );
-        if (!isDuplicate) merged.push(node);
-      });
-      return merged;
-    }
-
-    return existing;
-  }, [markers, cLat, cLng]);
+    return Array.isArray(markers) ? markers.filter((m) => m && m.lat != null && m.lng != null) : [];
+  }, [markers]);
 
   return (
     <div className="relative group/map rounded-xl overflow-hidden border border-white/10 shadow-2xl">
       <MapContainer
-        key={`map-${cLat}-${cLng}`}
+        key="leaflet-crime-map"
         center={[cLat, cLng]}
         zoom={13}
         scrollWheelZoom={false}
@@ -268,7 +227,16 @@ export default function MapView({
         {/* Tactical Surveillance & Police Pins */}
         {combinedMarkers.map((marker, idx) => {
           const isPolice = marker.type === "Police Station" || marker.type === "police";
-          const icon = isPolice ? createPoliceIcon() : createSurveillanceIcon();
+          const isHospital = marker.type === "Hospital Node" || marker.type === "hospital";
+          let icon;
+          if (isPolice) {
+            icon = createPoliceIcon();
+          } else if (isHospital) {
+            icon = createHospitalIcon();
+          } else {
+            icon = createSurveillanceIcon();
+          }
+
           const mLat = parseFloat(marker.lat);
           const mLng = parseFloat(marker.lng);
 
@@ -284,18 +252,26 @@ export default function MapView({
               key={`${marker.name || "node"}-${idx}`}
               position={[mLat, mLng]}
               icon={icon}
-              zIndexOffset={isPolice ? 750 : 500}
+              zIndexOffset={isPolice ? 750 : isHospital ? 600 : 500}
             >
               <Popup>
-                <div className="text-xs p-1">
+                <div className="text-xs p-1 min-w-[140px]">
                   <p className="font-black text-slate-900 text-sm mb-0.5">{marker.name}</p>
-                  <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase text-white ${isPolice ? 'bg-amber-600' : 'bg-blue-600'}`}>
-                    {isPolice ? 'Police Station' : 'Surveillance Node'}
+                  <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase text-white ${isPolice ? 'bg-amber-600' : isHospital ? 'bg-emerald-600' : 'bg-blue-600'}`}>
+                    {isPolice ? 'Police Station' : isHospital ? 'Hospital Node' : 'Surveillance Node'}
                   </span>
                   {marker.distance_meters && (
                     <p className="text-[11px] text-emerald-600 font-bold mt-1.5">
                       📍 {(marker.distance_meters / 1000).toFixed(2)} km from crime scene
                     </p>
+                  )}
+                  {!isPolice && !isHospital && (
+                    <button
+                      onClick={() => onGenerateLetter(marker.name)}
+                      className="mt-2.5 w-full block text-center bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] uppercase py-1.5 px-3 rounded-lg transition-colors border-none cursor-pointer"
+                    >
+                      📄 Generate CCTV Request
+                    </button>
                   )}
                 </div>
               </Popup>

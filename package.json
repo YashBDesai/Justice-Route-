@@ -16,6 +16,7 @@
     "leaflet.heat": "^0.2.0",
     "next": "16.1.6",
     "open-location-code": "^1.0.3",
+    "pg": "^8.23.0",
     "postgres": "^3.4.8",
     "puppeteer": "^24.39.1",
     "react": "19.2.3",

@@ -53,14 +53,23 @@ GENERAL RULES:
     const apiKeys = [
       process.env.GROQ_CHATBOT_API_PRIMARY,
       process.env.GROQ_CHATBOT_API_SUB1,
-      process.env.GROQ_CHATBOT_API_SUB2
-    ].filter(key => key && key.startsWith("gsk_"));
+      process.env.GROQ_CHATBOT_API_SUB2,
+      process.env.GROQ_API_KEY_PRIMARY,
+      process.env.GROQ_API_KEY
+    ].filter(key => key && key.trim().length > 0 && (key.startsWith("gsk_") || key.length > 10));
 
-    let lastError = apiKeys.length === 0 ? "No valid API keys found in environmental pool." : "Internal AI Error";
+    if (apiKeys.length === 0) {
+      console.warn("[Chat] No Groq API keys found in environmental pool.");
+      return NextResponse.json({
+        response: "## Offline Assistant Mode\n\nNo `GROQ_API_KEY` is configured in your `.env` file.\n\n### How to enable live AI chat:\n1. Open `.env` in your project root.\n2. Set `GROQ_API_KEY=gsk_...` with your Groq API key.\n3. Save the file and reload."
+      });
+    }
+
+    let lastError = "Internal AI Error";
 
     for (let i = 0; i < apiKeys.length; i++) {
       try {
-        const key = apiKeys[i];
+        const key = apiKeys[i].trim();
         console.log(`[Chat] Attempting query with API Key ${i + 1}/${apiKeys.length}`);
         const groq = new Groq({ apiKey: key });
         const completion = await groq.chat.completions.create({

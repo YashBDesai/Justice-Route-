@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import ForensicChatbot from "@/components/ForensicChatbot";
+import OccurrenceInfo from "@/components/OccurrenceInfo";
+
 
 // Dynamically import MapView to disable SSR
 const MapView = dynamic(() => import("@/components/MapView"), {
@@ -14,6 +16,7 @@ const MapView = dynamic(() => import("@/components/MapView"), {
 export default function Home() {
   const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
   const [showLegalDetails, setShowLegalDetails] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [firText, setFirText] = useState("");
@@ -63,17 +66,82 @@ export default function Home() {
     // Initial fetch using the dummy data logic or calling the API with sample
     const fetchInitialData = async () => {
       try {
-        const sampleText = `--- LIVE DOCUMENT ANALYSIS: FIR AI_TEST_14_03_0511 ---
-DISTRICT: Vikramgad Taluka, P.S.: Vikramgad Taluka Central, Year: 2026.
-FIR NO: AI_TEST_14_03_0511, DATE/TIME: 14/03/2026 05:11.
-SECTIONS: IPC 378 (Theft), IPC 379 (Stolen Vehicle), IPC 441 (Criminal Trespass).
-LOCATION: Supermarket Parking, Palghar (Beat 2, North 5KM from PS).
-INVESTIGATION OFFICER: Insp. R. K. Patil (MH-98765), Rank: Inspector.
-COMPLAINANT: Amit Sharma, son of Rajesh Sharma.
-RESIDENCE: Andheri West, Mumbai - 400053.
-STOLEN PROPERTY: Silver Honda City, MH-04-AB-1234 (Value ₹8,50,000).
-INCIDENT TIME: Between 20:00 and 21:30 HRS on Tuesday.
-DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a supermarket in Palghar at 8:00 PM. I locked the car and returned at 9:30 PM to find the vehicle missing. No signs of forced entry. I hereby request a First Information Report be registered under IPC 379 and that a thorough investigation be conducted to recover my stolen property and apprehend those responsible. Statement confirmed true and accurate. Audit Trail: 14/03/2026 05:12:42.`;
+        const sampleText = `**LIVE DOCUMENT ANALYSIS: FIR AI_TEST_14_03_0511**
+
+**District:** Mumbai Suburban  
+**Police Station:** Borivali Police Station  
+**Year:** 2026  
+
+**FIR Number:** AI_TEST_14_03_0511  
+**Date & Time of Registration:** 14 March 2026, 05:11 HRS  
+
+---
+
+### **Occurrence of Offence**
+
+**Date From:** 14/03/2026  
+**Date To:** 14/03/2026  
+
+**Time From:** Not Recorded  
+**Time To:** Not Recorded  
+
+**Information Received Date:** Not Recorded  
+**Information Received Time:** Not Recorded  
+
+**Type of Information:** Not Recorded  
+
+---
+
+**Applicable Sections:**  
+- IPC 378 – Theft  
+- IPC 379 – Theft of Vehicle  
+- IPC 441 – Criminal Trespass  
+
+---
+
+**Location of Incident:**  
+Meghdoot, Kosamgo Nagar, Borivali West, Mumbai, Maharashtra – 400092  
+(Beat No. 2, approximately 1.5 km from Borivali Police Station)
+
+---
+
+**Investigating Officer:**  
+Inspector R. K. Patil (Badge No. MH-98765)  
+
+---
+
+**Complainant Details:**  
+Name: Amit Sharma  
+Father’s Name: Rajesh Sharma  
+Residential Address: Andheri West, Mumbai – 400053  
+
+---
+
+**Details of Stolen Property:**  
+Vehicle: Silver Honda City  
+Registration Number: MH-04-AB-1234  
+Estimated Value: ₹8,50,000  
+
+
+---
+
+**Time of Incident:**  
+Between 20:00 HRS and 21:30 HRS on Tuesday  
+
+---
+
+**Info Type:**
+Oral Information
+
+**Statement of the Complainant:**  
+I, Amit Sharma, state that I parked my silver Honda City near Meghdoot, Kosamgo Nagar, Borivali West, Mumbai at approximately 8:00 PM. Upon returning at around 9:30 PM, I discovered the vehicle missing. No signs of forced entry were observed.  
+
+I request registration of FIR under IPC 379 and necessary investigation.
+
+---
+
+**Audit Trail:**  
+Recorded on 14 March 2026 at 05:12:42 HRS  `;
 
         const response = await fetch("/api/analyze-fir", {
           method: "POST",
@@ -81,11 +149,18 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
           body: JSON.stringify({ text: sampleText }),
         });
         const data = await response.json();
-        setAnalysis(data);
+        if (response.ok) {
+          setAnalysis(data);
+          setError(null);
+          syncToFastAPI(data, sampleText);
+        } else {
+          setError(data.error || "Failed to analyze FIR location.");
+          setAnalysis(null);
+        }
         setFirText(sampleText);
-        syncToFastAPI(data, sampleText);
       } catch (error) {
         console.error("Initial load failed:", error);
+        setError("Network error: Failed to connect to intelligence API.");
       } finally {
         setLoading(false);
       }
@@ -102,7 +177,7 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
         date: new Date().toLocaleDateString(),
         receiver_name: "The Manager / Security Head",
         organization: location.split('(')[0].trim(),
-        address: typeof analysis.incident_information.address === 'object' 
+        address: typeof analysis.incident_information.address === 'object'
           ? Object.values(analysis.incident_information.address).filter(Boolean).join(", ")
           : analysis.incident_information.address,
         phone: "+91-XXXXXXXXXX",
@@ -148,8 +223,8 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
         </h1>
         <p className="text-slate-400 text-lg">
           Live Database Feed: <span className="text-emerald-400 font-semibold underline decoration-emerald-500/30">
-            {analysis?.incident_information?.police_station || 'Samta Nagar'} {analysis?.incident_information?.district ? `(${analysis.incident_information.district})` : ''} Jurisdiction
-          </span>. 
+            {analysis?.incident_information?.police_station || 'Active'} {analysis?.incident_information?.district ? `(${analysis.incident_information.district})` : ''} Jurisdiction
+          </span>.
           Real-world hotspot mapping and surveillance intelligence.
         </p>
       </header>
@@ -170,6 +245,24 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
                 </p>
               </div>
             </div>
+          ) : error ? (
+            <div className="glass p-12 flex flex-col items-center justify-center text-center space-y-6 min-h-[400px] border-red-500/20 bg-red-500/[0.02]">
+              <div className="w-16 h-16 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-500 text-3xl animate-pulse">
+                ⚠️
+              </div>
+              <div className="space-y-3">
+                <p className="text-xl font-bold text-red-400">Invalid Location Error</p>
+                <p className="text-slate-400 max-w-md mx-auto text-sm leading-relaxed">
+                  {error}
+                </p>
+              </div>
+              <button
+                onClick={() => setIsEditing(true)}
+                className="bg-white/5 hover:bg-white/10 text-slate-300 text-[10px] font-bold uppercase px-6 py-2.5 rounded-lg border border-white/10 transition-all"
+              >
+                ✎ Edit FIR & Fix Location
+              </button>
+            </div>
           ) : analysis && !analysis.error ? (
             <div className="space-y-6 animate-in slide-in-from-bottom-4 duration-700">
               {analysis.is_emergency && (
@@ -183,14 +276,14 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
                   </div>
                 </div>
               )}
-              
+
               {/* BLOCK 1: Map at Top */}
               <div className="glass border-indigo-500/10 p-1">
-                <MapView 
+                <MapView
                   center={[
-                    parseFloat(analysis.incident_information?.latitude || 19.2045), 
+                    parseFloat(analysis.incident_information?.latitude || 19.2045),
                     parseFloat(analysis.incident_information?.longitude || 72.8710)
-                  ]} 
+                  ]}
                   markers={[
                     ...(analysis.nearby_police_stations || []).map(p => ({ ...p, type: 'Police Station' })),
                     ...(analysis.nearby_cctv_sources || []).map(p => ({ ...p, type: 'Surveillance Node' })),
@@ -200,6 +293,7 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
                   onCCTVSelect={(source) => setSelectedCCTVLocation(source)}
                   cctvSources={CCTV_SOURCES}
                   selectedSource={selectedCCTVLocation}
+                  onGenerateLetter={handleGeneratePDF}
                 />
               </div>
 
@@ -219,10 +313,10 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
                           <span className="text-[10px] font-black text-emerald-400 uppercase tracking-tighter block">Nearest Response Unit</span>
                           <div className="flex items-center gap-2">
                             <p className="text-sm font-bold text-slate-200">
-                              {[...analysis.nearby_police_stations].sort((a,b) => a.distance_meters - b.distance_meters)[0].name}
+                              {[...analysis.nearby_police_stations].sort((a, b) => a.distance_meters - b.distance_meters)[0].name}
                             </p>
                             <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded border border-emerald-500/20">
-                              {([...analysis.nearby_police_stations].sort((a,b) => a.distance_meters - b.distance_meters)[0].distance_meters / 1000).toFixed(2)} km
+                              {([...analysis.nearby_police_stations].sort((a, b) => a.distance_meters - b.distance_meters)[0].distance_meters / 1000).toFixed(2)} km
                             </span>
                           </div>
                         </div>
@@ -258,6 +352,9 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
                 </div>
               </div>
 
+              {/* BLOCK 3: Occurrence Details */}
+              <OccurrenceInfo data={analysis} />
+
               {/* CCTV Request Generator Section */}
               <section className="glass p-6 border-fuchsia-500/20 bg-fuchsia-500/[0.02] animate-in slide-in-from-right-4 duration-700">
                 <div className="flex items-center justify-between mb-6">
@@ -269,7 +366,7 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
                     Jurisdiction: {analysis.incident_information.police_station}
                   </div>
                 </div>
-                
+
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                   <div className="space-y-4">
                     <p className="text-sm text-slate-400 leading-relaxed">
@@ -278,7 +375,7 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
                     <div className="bg-black/40 p-4 rounded-xl border border-white/5 space-y-3">
                       <div className="flex flex-col gap-2 bg-white/[0.03] p-3 rounded-lg">
                         <label className="text-[10px] text-slate-500 uppercase font-black tracking-widest">Tactical Node Selection</label>
-                        <select 
+                        <select
                           value={selectedCCTVLocation}
                           onChange={(e) => setSelectedCCTVLocation(e.target.value)}
                           className="w-full bg-black/40 border border-fuchsia-500/20 rounded-lg px-3 py-2 text-xs text-fuchsia-300 font-bold focus:outline-none focus:border-fuchsia-500/50 transition-all cursor-pointer"
@@ -292,7 +389,7 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
                         <span className="text-xs text-slate-300">Insp. Yogesh Raut</span>
                       </div>
                     </div>
-                    <button 
+                    <button
                       disabled={!selectedCCTVLocation || isGeneratingPDF}
                       onClick={() => handleGeneratePDF(selectedCCTVLocation)}
                       className="w-full py-4 rounded-xl font-bold uppercase tracking-widest text-[11px] transition-all duration-300 flex items-center justify-center gap-3 disabled:opacity-40 disabled:grayscale bg-fuchsia-600 text-white shadow-[0_10px_30px_rgba(192,38,211,0.3)] hover:shadow-[0_15px_40px_rgba(192,38,211,0.5)] active:scale-95"
@@ -304,7 +401,7 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
                         </>
                       ) : (
                         <>
-                          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+                          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /></svg>
                           Generate CCTV Request Letter
                         </>
                       )}
@@ -335,27 +432,38 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
                   </h3>
                   <div className="flex gap-2">
                     {isEditing ? (
-                      <button 
+                      <button
                         onClick={async () => {
-                           setLoading(true);
-                           try {
-                             const res = await fetch("/api/analyze-fir", {
-                               method: "POST",
-                               headers: { "Content-Type": "application/json" },
-                               body: JSON.stringify({ text: firText }),
-                             });
-                             const data = await res.json();
-                             setAnalysis(data);
-                             setIsEditing(false);
-                             syncToFastAPI(data, firText);
-                           } catch (e) { console.error(e); } finally { setLoading(false); }
+                          setLoading(true);
+                          try {
+                            setError(null);
+                            const res = await fetch("/api/analyze-fir", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ text: firText }),
+                            });
+                            const data = await res.json();
+                            if (res.ok) {
+                              setAnalysis(data);
+                              syncToFastAPI(data, firText);
+                              setIsEditing(false);
+                            } else {
+                              setError(data.error || "Failed to analyze FIR location.");
+                              setAnalysis(null);
+                            }
+                          } catch (e) {
+                            console.error(e);
+                            setError("Network error: Failed to connect to intelligence API.");
+                          } finally {
+                            setLoading(false);
+                          }
                         }}
                         className="bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold uppercase px-6 py-2 rounded-lg transition-all shadow-[0_0_15px_rgba(16,185,129,0.3)]"
                       >
                         ✓ DONE & SYNC
                       </button>
                     ) : (
-                      <button 
+                      <button
                         onClick={() => setIsEditing(true)}
                         className="bg-white/5 hover:bg-white/10 text-slate-300 text-[10px] font-bold uppercase px-4 py-2 rounded-lg border border-white/10 transition-all"
                       >
@@ -365,7 +473,7 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
                   </div>
                 </div>
                 {isEditing ? (
-                  <textarea 
+                  <textarea
                     value={firText}
                     onChange={(e) => setFirText(e.target.value)}
                     className="w-full h-40 bg-black/40 border border-indigo-500/30 rounded-xl p-4 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 transition-all font-mono leading-relaxed"
@@ -388,13 +496,12 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
                     Legal Provisions & Penal Clauses
                   </h3>
                   <div className="flex items-center gap-4">
-                    <button 
+                    <button
                       onClick={() => setShowLegalDetails(!showLegalDetails)}
-                      className={`text-xs font-bold uppercase tracking-widest px-4 py-2 rounded-lg border transition-all duration-300 ${
-                        showLegalDetails 
-                        ? 'bg-fuchsia-600 border-fuchsia-500 text-white shadow-[0_0_15px_rgba(192,38,211,0.4)]' 
+                      className={`text-xs font-bold uppercase tracking-widest px-4 py-2 rounded-lg border transition-all duration-300 ${showLegalDetails
+                        ? 'bg-fuchsia-600 border-fuchsia-500 text-white shadow-[0_0_15px_rgba(192,38,211,0.4)]'
                         : 'bg-fuchsia-500/5 border-fuchsia-500/20 text-fuchsia-400 hover:bg-fuchsia-500/10'
-                      }`}
+                        }`}
                     >
                       {showLegalDetails ? '✕ Hide All Details' : '👁 Show All Details'}
                     </button>
@@ -405,43 +512,41 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
                   {(analysis.ipc_sections || []).map((s, i) => (
-                    <div 
-                      key={i} 
-                      className={`group relative glass p-6 rounded-xl border-white/5 transition-all duration-300 cursor-help ${
-                        showLegalDetails 
-                        ? 'border-fuchsia-500/40 bg-fuchsia-500/[0.05]' 
+                    <div
+                      key={i}
+                      className={`group relative glass p-6 rounded-xl border-white/5 transition-all duration-300 cursor-help ${showLegalDetails
+                        ? 'border-fuchsia-500/40 bg-fuchsia-500/[0.05]'
                         : 'hover:border-fuchsia-500/40 hover:bg-fuchsia-500/[0.05]'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center gap-3 mb-3">
                         <div className="bg-fuchsia-600 text-white text-xs font-black px-3 py-1.5 rounded shadow-[0_0_10px_rgba(192,38,211,0.3)]">
-                           SECTION {s.section}
+                          SECTION {s.section}
                         </div>
                         <span className="text-sm text-slate-400 font-bold uppercase tracking-tighter opacity-60">{s.act}</span>
                       </div>
                       <h4 className="text-lg font-bold text-slate-100 group-hover:text-fuchsia-300 transition-colors mb-1">
                         {s.offence}
                       </h4>
-                      <div className={`mt-4 overflow-hidden transition-all duration-500 ease-in-out ${
-                        showLegalDetails 
-                        ? 'max-h-[500px] opacity-100' 
+                      <div className={`mt-4 overflow-hidden transition-all duration-500 ease-in-out ${showLegalDetails
+                        ? 'max-h-[500px] opacity-100'
                         : 'max-h-0 opacity-0 group-hover:max-h-[500px] group-hover:opacity-100'
-                      }`}>
-                         <div className="pt-4 border-t border-fuchsia-500/20 space-y-4">
-                           <p className="text-sm text-slate-300 leading-relaxed italic">"{s.description}"</p>
-                           {s.punishment && (
-                             <div className="bg-fuchsia-500/5 p-3 rounded-lg border border-fuchsia-500/10">
-                               <span className="text-[11px] font-black text-fuchsia-400 uppercase tracking-tighter block mb-1.5">Max Punishment</span>
-                               <p className="text-xs text-slate-200 font-medium leading-normal">{s.punishment}</p>
-                             </div>
-                           )}
-                           {s.nature && (
-                             <div className="bg-emerald-500/5 p-3 rounded-lg border border-emerald-500/10">
-                               <span className="text-[11px] font-black text-emerald-400 uppercase tracking-tighter block mb-1.5">Nature of Offence</span>
-                               <p className="text-xs text-slate-200 font-medium leading-normal">{s.nature}</p>
-                             </div>
-                           )}
-                         </div>
+                        }`}>
+                        <div className="pt-4 border-t border-fuchsia-500/20 space-y-4">
+                          <p className="text-sm text-slate-300 leading-relaxed italic">"{s.description}"</p>
+                          {s.punishment && (
+                            <div className="bg-fuchsia-500/5 p-3 rounded-lg border border-fuchsia-500/10">
+                              <span className="text-[11px] font-black text-fuchsia-400 uppercase tracking-tighter block mb-1.5">Max Punishment</span>
+                              <p className="text-xs text-slate-200 font-medium leading-normal">{s.punishment}</p>
+                            </div>
+                          )}
+                          {s.nature && (
+                            <div className="bg-emerald-500/5 p-3 rounded-lg border border-emerald-500/10">
+                              <span className="text-[11px] font-black text-emerald-400 uppercase tracking-tighter block mb-1.5">Nature of Offence</span>
+                              <p className="text-xs text-slate-200 font-medium leading-normal">{s.nature}</p>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -472,17 +577,17 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="glass p-6 border-indigo-500/10">
-                   <h3 className="text-sm font-bold text-indigo-400 uppercase tracking-widest mb-4">Strategic Suggestions</h3>
-                   <ul className="space-y-4">
-                     {analysis.ai_investigation_suggestions.map((suggest, i) => (
-                       <li key={i} className="flex items-start gap-3 text-sm text-slate-300">
-                         <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0 shadow-[0_0_8px_rgba(99,102,241,0.8)]"></div>
-                         {suggest}
-                       </li>
-                     ))}
-                   </ul>
+                  <h3 className="text-sm font-bold text-indigo-400 uppercase tracking-widest mb-4">Strategic Suggestions</h3>
+                  <ul className="space-y-4">
+                    {analysis.ai_investigation_suggestions.map((suggest, i) => (
+                      <li key={i} className="flex items-start gap-3 text-sm text-slate-300">
+                        <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0 shadow-[0_0_8px_rgba(99,102,241,0.8)]"></div>
+                        {suggest}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* CARD 1: Suspect Appearance */}
                   <div className="glass p-5 bg-white/[0.02] border-t-2 border-t-amber-500/50">
@@ -558,21 +663,21 @@ DETAILS: I, Amit Sharma, parked my silver Honda City MH-04-AB-1234 outside a sup
       {/* Chatbot Toggle Button (Disappears when open) */}
       {!isChatOpen && (
         <div className="fixed bottom-3 right-2 z-[2100]">
-          <button 
+          <button
             onClick={() => setIsChatOpen(true)}
             className="group relative flex items-center gap-3 px-6 py-4 rounded-xl font-bold uppercase tracking-widest text-[10px] transition-all duration-500 bg-indigo-600 text-white shadow-[0_10px_30px_rgba(99,102,241,0.4)] hover:shadow-[0_15px_40px_rgba(99,102,241,0.6)] hover:-translate-y-1"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="group-hover:rotate-12 transition-transform"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="group-hover:rotate-12 transition-transform"><path d="M12 8V4H8" /><rect width="16" height="12" x="4" y="8" rx="2" /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path d="M9 13v2" /></svg>
             Consult AI Strategist
             <span className="absolute -top-1 -right-1 w-3 h-3 bg-emerald-500 rounded-full border-2 border-slate-900 animate-pulse"></span>
           </button>
         </div>
       )}
 
-      <ForensicChatbot 
-        context={{ ...analysis, fir_text: firText }} 
-        isOpen={isChatOpen} 
-        onClose={() => setIsChatOpen(false)} 
+      <ForensicChatbot
+        context={{ ...analysis, fir_text: firText }}
+        isOpen={isChatOpen}
+        onClose={() => setIsChatOpen(false)}
       />
     </div>
   );

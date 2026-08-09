@@ -1,47 +1,48 @@
 import Groq from "groq-sdk";
 
-const PRIMARY_KEY = process.env.GROQ_API_KEY_PRIMARY;
-const FALLBACK_KEY = process.env.GROQ_API_KEY_FALLBACK;
-
 class AIClient {
-  constructor() {
-    this.client = new Groq({ apiKey: PRIMARY_KEY });
-    this.isUsingFallback = false;
-  }
-
   async getChatCompletion(options) {
-    const primaryModel = options.model;
-    const fallbackModel = "llama-3.1-8b-instant"; // High speed, high rate-limit fallback
+    // Read keys fresh on every call (no singleton caching)
+    const keys = [
+      process.env.GROQ_API_KEY_PRIMARY,
+      process.env.GROQ_API_KEY_FALLBACK,
+      process.env.GROQ_CHATBOT_API_PRIMARY,  // extra pool keys as fallback
+      process.env.GROQ_CHATBOT_API_SUB1,
+      process.env.GROQ_CHATBOT_API_SUB2,
+    ].filter(k => k && k.trim() && k.startsWith("gsk_"));
 
-    try {
-      return await this.client.chat.completions.create(options);
-    } catch (error) {
-      console.error(`AI Client Error (${primaryModel}):`, error.message);
-      
-      // If primary hits rate limit (429) and we haven't tried the fallback model yet
-      if (error.status === 429 && primaryModel !== fallbackModel) {
-        console.warn(`Rate limited on ${primaryModel}. Retrying with fallback model ${fallbackModel}...`);
-        return await this.client.chat.completions.create({
-          ...options,
-          model: fallbackModel
-        });
-      }
-
-      // Key fallback logic (already exists, but kept for multi-tier resilience)
-      if ((error.status === 429 || error.status === 500) && FALLBACK_KEY && !this.isUsingFallback) {
-        console.warn("Switching to fallback Groq API key...");
-        this.client = new Groq({ apiKey: FALLBACK_KEY });
-        this.isUsingFallback = true;
-        return await this.client.chat.completions.create(options);
-      }
-      
-      throw error;
+    if (keys.length === 0) {
+      console.error("[AI] Available env keys:", Object.keys(process.env).filter(k => k.includes("GROQ")));
+      throw new Error("No Groq API keys configured. Set GROQ_API_KEY_PRIMARY in .env");
     }
-  }
 
-  reset() {
-    this.client = new Groq({ apiKey: PRIMARY_KEY });
-    this.isUsingFallback = false;
+    console.log(`[AI] ${keys.length} valid key(s) available.`);
+    let lastError;
+
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i].trim();
+      console.log(`[AI] Trying key slot ${i + 1}/${keys.length} (${key.slice(0, 12)}...)...`);
+      try {
+        const client = new Groq({ apiKey: key });
+        const result = await client.chat.completions.create(options);
+        console.log(`[AI] Key slot ${i + 1} succeeded ✅`);
+        return result;
+      } catch (err) {
+        const errStatus = err?.status ?? err?.statusCode ?? null;
+        const errMsg    = err instanceof Error ? err.message : String(err?.message ?? err ?? "unknown error");
+        console.warn(`[AI] Key slot ${i + 1} FAILED — status: ${errStatus}, msg: ${errMsg}`);
+        // On first failure, dump raw error so we can see what Groq returns
+        if (i === 0) {
+          try { console.warn("[AI] Raw error:", JSON.stringify(err, Object.getOwnPropertyNames(err), 2)); }
+          catch (_) { console.warn("[AI] (error not serializable)"); }
+        }
+        lastError = err instanceof Error ? err : new Error(errMsg);
+        if (i < keys.length - 1) await new Promise(r => setTimeout(r, 500));
+      }
+    }
+
+    console.error(`[AI] All ${keys.length} key(s) exhausted.`);
+    throw lastError ?? new Error("All Groq API keys failed");
   }
 }
 
