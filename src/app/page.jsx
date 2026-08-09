@@ -277,24 +277,94 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
                 </div>
               )}
 
-              {/* BLOCK 1: Map at Top */}
-              <div className="glass border-indigo-500/10 p-1">
-                <MapView
-                  center={[
-                    parseFloat(analysis.incident_information?.latitude || 19.2045),
-                    parseFloat(analysis.incident_information?.longitude || 72.8710)
-                  ]}
-                  markers={[
-                    ...(analysis.nearby_police_stations || []).map(p => ({ ...p, type: 'Police Station' })),
-                    ...(analysis.nearby_cctv_sources || []).map(p => ({ ...p, type: 'Surveillance Node' })),
-                    ...(analysis.map_visualization?.anchor_location ? [{ ...analysis.map_visualization.anchor_location, type: 'Police Station' }] : [])
-                  ]}
-                  hotspots={analysis.crime_hotspot_heatmap || []}
-                  onCCTVSelect={(source) => setSelectedCCTVLocation(source)}
-                  cctvSources={CCTV_SOURCES}
-                  selectedSource={selectedCCTVLocation}
-                  onGenerateLetter={handleGeneratePDF}
-                />
+              {/* TOP LEVEL COMMAND CENTER GRID */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+                {/* Left: dominant Map panel (lg:col-span-2) */}
+                <div className="lg:col-span-2 glass border-indigo-500/20 p-1.5 flex flex-col justify-between overflow-hidden shadow-[0_0_30px_rgba(74,14,103,0.15)] rounded-2xl">
+                  <div className="p-4 flex items-center justify-between border-b border-white/5 mb-1.5">
+                    <h2 className="text-sm font-black text-slate-100 uppercase tracking-widest flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-pulse"></span>
+                      Interactive Tactical Intelligence Map
+                    </h2>
+                    <span className="text-[10px] bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 font-mono px-2 py-0.5 rounded-md uppercase">
+                      Live GPS Sync
+                    </span>
+                  </div>
+                  <div className="flex-1 rounded-xl overflow-hidden">
+                    <MapView
+                      center={[
+                        parseFloat(analysis.incident_information?.latitude || 19.2045),
+                        parseFloat(analysis.incident_information?.longitude || 72.8710)
+                      ]}
+                      markers={[
+                        ...(analysis.nearby_police_stations || []).map(p => ({ ...p, type: 'Police Station' })),
+                        ...(analysis.nearby_cctv_sources || []).map(p => ({ ...p, type: 'Surveillance Node' })),
+                        ...(analysis.map_visualization?.anchor_location ? [{ ...analysis.map_visualization.anchor_location, type: 'Police Station' }] : [])
+                      ]}
+                      hotspots={analysis.crime_hotspot_heatmap || []}
+                      onCCTVSelect={(source) => setSelectedCCTVLocation(source)}
+                      cctvSources={CCTV_SOURCES}
+                      selectedSource={selectedCCTVLocation}
+                      onGenerateLetter={handleGeneratePDF}
+                    />
+                  </div>
+                </div>
+
+                {/* Right: stacked stat cards (lg:col-span-1) */}
+                <div className="lg:col-span-1 flex flex-col gap-6 justify-between">
+                  {/* Card 1: Active Surveillance */}
+                  <div className="flex-1 glass p-6 border-l-4 border-l-indigo-500 bg-white/[0.01] hover:bg-white/[0.02] transition-all flex flex-col justify-between group shadow-[0_4px_20px_rgba(74,14,103,0.05)] hover:shadow-[0_4px_25px_rgba(74,14,103,0.15)]">
+                    <div>
+                      <div className="flex justify-between items-start mb-4">
+                        <h3 className="text-xs font-bold text-indigo-400 uppercase tracking-widest">Surveillance Feed</h3>
+                        <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/20 px-2 py-0.5 rounded">
+                          ACTIVE SCANNING
+                        </span>
+                      </div>
+                      <div className="flex items-baseline gap-2 mb-2">
+                        <span className="text-6xl font-black text-slate-50 tracking-tighter group-hover:text-indigo-400 transition-colors">
+                          {(analysis.nearby_cctv_sources || []).length}
+                        </span>
+                        <span className="text-sm font-bold text-slate-500 uppercase tracking-widest">Feeds</span>
+                      </div>
+                      <p className="text-xs text-slate-400 leading-relaxed">
+                        Surveillance nodes, traffic signals, and visual collection inputs active within the 3km tactical radius.
+                      </p>
+                    </div>
+                    <div className="mt-4 pt-4 border-t border-white/5 flex items-center justify-between text-[11px] font-bold text-slate-500">
+                      <span>RADAR STATUS</span>
+                      <span className="text-emerald-400">100% OPERATIONAL</span>
+                    </div>
+                  </div>
+
+                  {/* Card 2: Response Unit Hub */}
+                  <div className="flex-1 glass p-6 border-l-4 border-l-fuchsia-500 bg-white/[0.01] hover:bg-white/[0.02] transition-all flex flex-col justify-between group shadow-[0_4px_20px_rgba(74,14,103,0.05)] hover:shadow-[0_4px_25px_rgba(74,14,103,0.15)]">
+                    <div>
+                      <div className="flex justify-between items-start mb-4">
+                        <h3 className="text-xs font-bold text-fuchsia-400 uppercase tracking-widest">Response Units</h3>
+                        <span className="text-[10px] font-bold bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/20 px-2 py-0.5 rounded">
+                          DISPATCH READY
+                        </span>
+                      </div>
+                      <div className="flex items-baseline gap-2 mb-2">
+                        <span className="text-5xl font-black text-slate-50 tracking-tighter group-hover:text-fuchsia-400 transition-colors">
+                          {analysis.nearby_police_stations?.length
+                            ? (([...analysis.nearby_police_stations].sort((a, b) => a.distance_meters - b.distance_meters)[0].distance_meters / 1000).toFixed(2) + " km")
+                            : "N/A"
+                          }
+                        </span>
+                        <span className="text-sm font-bold text-slate-500 uppercase tracking-widest">ETA 3 MIN</span>
+                      </div>
+                      <p className="text-xs text-slate-400 leading-relaxed">
+                        Nearest local emergency dispatch unit: <span className="text-slate-200 font-bold">{analysis.nearby_police_stations?.length ? [...analysis.nearby_police_stations].sort((a, b) => a.distance_meters - b.distance_meters)[0].name : "None Mapped"}</span>.
+                      </p>
+                    </div>
+                    <div className="mt-4 pt-4 border-t border-white/5 flex items-center justify-between text-[11px] font-bold text-slate-500">
+                      <span>DISPATCH STATUS</span>
+                      <span className="text-fuchsia-400">JURISDICTION STABILIZED</span>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* BLOCK 2 & 3: Location Cards */}
