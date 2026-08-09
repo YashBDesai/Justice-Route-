@@ -34,7 +34,7 @@ export default function OccurrenceInfo({ data }) {
   );
 
   return (
-    <div className="relative glass border border-cyan-500/20 bg-cyan-500/[0.02] rounded-2xl p-6 overflow-hidden">
+    <div className="occurrence-stage relative glass border border-cyan-500/20 bg-cyan-500/[0.02] rounded-2xl p-6 overflow-hidden">
       {/* Top glow accent line */}
       <div className="absolute top-0 left-0 w-full h-0.5 bg-gradient-to-r from-transparent via-cyan-500/60 to-transparent" />
 
@@ -60,18 +60,19 @@ export default function OccurrenceInfo({ data }) {
         <div className="grid grid-cols-2 gap-3">
           {FIELD_CONFIG.map(({ key, label, icon, span }) => {
             const value = uiData[key];
+            const isMissing = !value || ["null", "undefined", "not recorded", "not available"].includes(String(value).toLowerCase());
             return (
               <div
                 key={key}
-                className={`${span === 2 ? "col-span-2" : "col-span-1"} bg-black/30 rounded-xl border border-white/[0.06] p-3 flex flex-col gap-1 hover:border-cyan-500/30 transition-all`}
+                className={`occurrence-metric ${span === 2 ? "col-span-2" : "col-span-1"} bg-black/30 rounded-xl border border-white/[0.06] p-3 flex flex-col gap-1 hover:border-cyan-500/30 transition-all`}
               >
-                <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1">
+                <span className="metric-label text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1">
                   <span>{icon}</span>
                   {label}
                 </span>
-                {value && value !== "Not recorded" && value !== "Not available" ? (
+                {!isMissing ? (
                   <span
-                    className={`text-sm font-semibold leading-snug ${key === "address"
+                    className={`metric-value text-sm font-semibold leading-snug ${key === "address"
                         ? "text-slate-200"
                         : key.includes("date") || key.includes("time")
                           ? "text-cyan-300 font-mono"
@@ -81,7 +82,7 @@ export default function OccurrenceInfo({ data }) {
                     {value}
                   </span>
                 ) : (
-                  <span className="text-xs text-slate-600 italic">{value || "Not recorded"}</span>
+                  <span className="metric-value text-sm text-slate-600 italic">Not recorded</span>
                 )}
               </div>
             );

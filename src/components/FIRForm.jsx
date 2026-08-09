@@ -3,7 +3,83 @@
 import { useState } from "react";
 
 export default function FIRForm({ onAnalysisComplete, setLoading, loading }) {
-  const [firText, setFirText] = useState("");
+  const SAMPLE_FIR = `**LIVE DOCUMENT ANALYSIS: FIR AI_TEST_14_03_0511**
+
+**District:** Mumbai Suburban  
+**Police Station:** Borivali Police Station  
+**Year:** 2026  
+
+**FIR Number:** AI_TEST_14_03_0511  
+**Date & Time of Registration:** 14 March 2026, 05:11 HRS  
+
+---
+
+### **Occurrence of Offence**
+
+**Date From:** 14/03/2026  
+**Date To:** 14/03/2026  
+
+**Time From:** Not Recorded  
+**Time To:** Not Recorded  
+
+**Information Received Date:** Not Recorded  
+**Information Received Time:** Not Recorded  
+
+**Type of Information:** Not Recorded  
+
+---
+
+**Applicable Sections:**  
+- IPC 378 – Theft  
+- IPC 379 – Theft of Vehicle  
+- IPC 441 – Criminal Trespass  
+
+---
+
+**Location of Incident:**  
+Meghdoot, Kosamgo Nagar, Borivali West, Mumbai, Maharashtra – 400092  
+(Beat No. 2, approximately 1.5 km from Borivali Police Station)
+
+---
+
+**Investigating Officer:**  
+Inspector R. K. Patil (Badge No. MH-98765)  
+
+---
+
+**Complainant Details:**  
+Name: Amit Sharma  
+Father's Name: Rajesh Sharma  
+Residential Address: Andheri West, Mumbai – 400053  
+
+---
+
+**Details of Stolen Property:**  
+Vehicle: Silver Honda City  
+Registration Number: MH-04-AB-1234  
+Estimated Value: ₹8,50,000  
+
+---
+
+**Time of Incident:**  
+Between 20:00 HRS and 21:30 HRS on Tuesday  
+
+---
+
+**Info Type:**
+Oral Information
+
+**Statement of the Complainant:**  
+I, Amit Sharma, state that I parked my silver Honda City near Meghdoot, Kosamgo Nagar, Borivali West, Mumbai at approximately 8:00 PM. Upon returning at around 9:30 PM, I discovered the vehicle missing. No signs of forced entry were observed.  
+
+I request registration of FIR under IPC 379 and necessary investigation.
+
+---
+
+**Audit Trail:**  
+Recorded on 14 March 2026 at 05:12:42 HRS`;
+
+const [firText, setFirText] = useState(SAMPLE_FIR);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

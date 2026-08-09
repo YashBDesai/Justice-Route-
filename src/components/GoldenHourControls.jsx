@@ -46,7 +46,7 @@ export default function GoldenHourControls({
   }
 
   return (
-    <div className="glass p-5 border border-indigo-500/30 bg-indigo-950/40 rounded-xl space-y-4 shadow-xl">
+    <div className="simulator-orb glass p-5 border border-indigo-500/30 bg-indigo-950/40 rounded-xl space-y-4 shadow-xl">
       <div className="flex items-center justify-between border-b border-white/10 pb-3">
         <h3 className="text-xs font-bold text-indigo-300 uppercase tracking-widest flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>

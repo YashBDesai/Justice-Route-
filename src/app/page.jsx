@@ -28,6 +28,44 @@ export default function Home() {
   const [escapeMode, setEscapeMode] = useState("vehicle");
   const [sliderMinutes, setSliderMinutes] = useState(10);
   const [comparisonActive, setComparisonActive] = useState(false);
+  const [activeStory, setActiveStory] = useState(0);
+  const storyStages = ["Case signal", "Search radius", "Scene address", "Evidence window", "CCTV action", "Source FIR", "Legal frame", "Roadmap", "Next move"];
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const setPointer = (event) => {
+      root.style.setProperty("--cursor-x", `${event.clientX}px`);
+      root.style.setProperty("--cursor-y", `${event.clientY}px`);
+    };
+    const setProgress = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      root.style.setProperty("--story-progress", `${max > 0 ? (window.scrollY / max) * 100 : 0}%`);
+    };
+    window.addEventListener("pointermove", setPointer, { passive: true });
+    window.addEventListener("scroll", setProgress, { passive: true });
+    setProgress();
+    return () => {
+      window.removeEventListener("pointermove", setPointer);
+      window.removeEventListener("scroll", setProgress);
+    };
+  }, []);
+
+  useEffect(() => {
+    const nodes = document.querySelectorAll("[data-story]");
+    const observer = new IntersectionObserver(
+      (entries) => entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-visible");
+        setActiveStory(Number(entry.target.dataset.storyIndex || 0));
+      }),
+      { threshold: 0.12 }
+    );
+    nodes.forEach((node, index) => {
+      node.dataset.storyIndex = index;
+      observer.observe(node);
+    });
+    return () => observer.disconnect();
+  }, [analysis]);
 
   const CCTV_SOURCES = [
     "ATM Camera (High Angle)",
@@ -230,17 +268,35 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-1000">
-      <header className="max-w-3xl">
-        <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight mb-4 text-white">
-          Tactical <span className="gradient-text">Crime Intelligence Hub</span>
-        </h1>
-        <p className="text-slate-400 text-lg">
-          Live Database Feed: <span className="text-emerald-400 font-semibold underline decoration-emerald-500/30">
-            {analysis?.incident_information?.police_station || 'Active'} {analysis?.incident_information?.district ? `(${analysis.incident_information.district})` : ''} Jurisdiction
-          </span>.
-          Real-world hotspot mapping and surveillance intelligence.
-        </p>
+    <div className="story-shell space-y-12 animate-in fade-in duration-1000">
+      <div className="story-progress" aria-hidden="true" />
+      <aside className="story-navigator hidden xl:flex" aria-label="Investigation flow">
+        <span className="story-kicker">Case flow</span>
+        <strong>{storyStages[activeStory] || storyStages[0]}</strong>
+        <div className="story-stages">
+          {storyStages.map((stage, index) => <i key={stage} className={index === activeStory ? "is-active" : ""} title={stage} />)}
+        </div>
+      </aside>
+      <header className="command-hero story-reveal is-visible" data-story>
+        <div className="relative z-10 flex flex-col xl:flex-row xl:items-end xl:justify-between gap-8">
+          <div className="max-w-3xl">
+            <div className="hero-eyebrow flex items-center gap-3 text-emerald-300 mb-4"><i className="status-dot" /> Live case intelligence / mumbai suburban</div>
+            <h1 className="text-4xl md:text-6xl font-extrabold tracking-[-.045em] mb-4 text-white leading-[.98]">
+              Tactical <span className="gradient-text">Crime Intelligence</span>
+            </h1>
+            <p className="text-slate-300/85 text-base md:text-lg max-w-2xl leading-relaxed">
+              Live Database Feed: <span className="text-emerald-400 font-semibold underline decoration-emerald-500/30">
+                {analysis?.incident_information?.police_station || 'Active'} {analysis?.incident_information?.district ? `(${analysis.incident_information.district})` : ''} Jurisdiction
+              </span>.
+              Real-world hotspot mapping, evidence prioritisation and response intelligence.
+            </p>
+          </div>
+          <div className="grid grid-cols-3 gap-5 text-right shrink-0">
+            <div className="hero-stat"><p className="telemetry-label text-slate-500">Case state</p><p className="text-sm font-bold text-emerald-300 mt-1">ANALYSED</p></div>
+            <div className="hero-stat"><p className="telemetry-label text-slate-500">Response</p><p className="text-sm font-bold text-white mt-1">T+03:14</p></div>
+            <div className="hero-stat"><p className="telemetry-label text-slate-500">Confidence</p><p className="text-sm font-bold text-fuchsia-300 mt-1">94.2%</p></div>
+          </div>
+        </div>
       </header>
 
       {/* Intelligence Grid Start */}
@@ -270,12 +326,12 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
                   {error}
                 </p>
               </div>
-              <button
-                onClick={() => setIsEditing(true)}
-                className="bg-white/5 hover:bg-white/10 text-slate-300 text-[10px] font-bold uppercase px-6 py-2.5 rounded-lg border border-white/10 transition-all"
+              <a
+                href="/FIR"
+                className="inline-block bg-white/5 hover:bg-white/10 text-slate-300 text-[10px] font-bold uppercase px-6 py-2.5 rounded-lg border border-white/10 transition-all"
               >
-                ✎ Edit FIR & Fix Location
-              </button>
+                ✎ Open Case Source Intelligence & Fix Location
+              </a>
             </div>
           ) : analysis && !analysis.error ? (
             <div className="space-y-6 animate-in slide-in-from-bottom-4 duration-700">
@@ -292,9 +348,9 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
               )}
 
               {/* TOP LEVEL COMMAND CENTER GRID */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+              <div className="map-chapter story-reveal grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch" data-story>
                 {/* Left: dominant Map panel (lg:col-span-2) */}
-                <div className="lg:col-span-2 glass border-indigo-500/20 p-1.5 flex flex-col justify-between overflow-hidden shadow-[0_0_30px_rgba(74,14,103,0.15)] rounded-2xl">
+                <div className="stage-map lg:col-span-2 glass border-indigo-500/20 p-1.5 flex flex-col justify-between overflow-hidden shadow-[0_0_30px_rgba(74,14,103,0.15)] rounded-2xl">
                   <div className="p-4 flex items-center justify-between border-b border-white/5 mb-1.5">
                     <h2 className="text-sm font-black text-slate-100 uppercase tracking-widest flex items-center gap-2">
                       <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-pulse"></span>
@@ -342,7 +398,7 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
                     hasFIR={!!analysis}
                   />
                   {/* Card 1: Active Surveillance */}
-                  <div className="flex-1 glass p-6 border-l-4 border-l-indigo-500 bg-white/[0.01] hover:bg-white/[0.02] transition-all flex flex-col justify-between group shadow-[0_4px_20px_rgba(74,14,103,0.05)] hover:shadow-[0_4px_25px_rgba(74,14,103,0.15)]">
+                  <div className="telemetry-card flex-1 glass p-6 border-l-4 border-l-indigo-500 text-indigo-400 bg-white/[0.01] hover:bg-white/[0.02] transition-all flex flex-col justify-between group shadow-[0_4px_20px_rgba(74,14,103,0.05)] hover:shadow-[0_4px_25px_rgba(74,14,103,0.15)]">
                     <div>
                       <div className="flex justify-between items-start mb-4">
                         <h3 className="text-xs font-bold text-indigo-400 uppercase tracking-widest">Surveillance Feed</h3>
@@ -367,7 +423,7 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
                   </div>
 
                   {/* Card 2: Response Unit Hub */}
-                  <div className="flex-1 glass p-6 border-l-4 border-l-fuchsia-500 bg-white/[0.01] hover:bg-white/[0.02] transition-all flex flex-col justify-between group shadow-[0_4px_20px_rgba(74,14,103,0.05)] hover:shadow-[0_4px_25px_rgba(74,14,103,0.15)]">
+                  <div className="telemetry-card flex-1 glass p-6 border-l-4 border-l-fuchsia-500 text-fuchsia-400 bg-white/[0.01] hover:bg-white/[0.02] transition-all flex flex-col justify-between group shadow-[0_4px_20px_rgba(74,14,103,0.05)] hover:shadow-[0_4px_25px_rgba(74,14,103,0.15)]">
                     <div>
                       <div className="flex justify-between items-start mb-4">
                         <h3 className="text-xs font-bold text-fuchsia-400 uppercase tracking-widest">Response Units</h3>
@@ -397,7 +453,7 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
               </div>
 
               {/* BLOCK 2 & 3: Location Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="story-ribbon story-reveal grid grid-cols-1 md:grid-cols-2 gap-6" data-story>
                 <div className="glass p-6 border-l-4 border-l-indigo-500 flex flex-col justify-center bg-white/[0.01]">
                   <h3 className="text-xs font-bold text-indigo-400 uppercase tracking-widest mb-3">Target Address</h3>
                   <p className="text-lg text-slate-100 font-medium leading-relaxed">
@@ -452,10 +508,10 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
               </div>
 
               {/* BLOCK 3: Occurrence Details */}
-              <OccurrenceInfo data={analysis} />
+              <div className="story-reveal" data-story><OccurrenceInfo data={analysis} /></div>
 
               {/* CCTV Request Generator Section */}
-              <section className="glass p-6 border-fuchsia-500/20 bg-fuchsia-500/[0.02] animate-in slide-in-from-right-4 duration-700">
+              <section className="evidence-act story-reveal glass p-6 border-fuchsia-500/20 bg-fuchsia-500/[0.02] animate-in slide-in-from-right-4 duration-700" data-story>
                 <div className="flex items-center justify-between mb-6">
                   <h3 className="text-xs font-bold text-fuchsia-400 uppercase tracking-widest flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-fuchsia-500 animate-pulse"></span>
@@ -501,7 +557,7 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
                     <button
                       disabled={!selectedCCTVLocation || isGeneratingPDF}
                       onClick={() => handleGeneratePDF(selectedCCTVLocation)}
-                      className="w-full py-4 rounded-xl font-bold uppercase tracking-widest text-[11px] transition-all duration-300 flex items-center justify-center gap-3 disabled:opacity-40 disabled:grayscale bg-fuchsia-600 text-white shadow-[0_10px_30px_rgba(192,38,211,0.3)] hover:shadow-[0_15px_40px_rgba(192,38,211,0.5)] active:scale-95"
+                      className="stamp-button w-full py-4 rounded-xl font-bold uppercase tracking-widest text-[11px] transition-all duration-300 flex items-center justify-center gap-3 disabled:opacity-40 disabled:grayscale bg-fuchsia-600 text-white shadow-[0_10px_30px_rgba(192,38,211,0.3)] hover:shadow-[0_15px_40px_rgba(192,38,211,0.5)] active:scale-95"
                     >
                       {isGeneratingPDF ? (
                         <>
@@ -532,73 +588,8 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
                 </div>
               </section>
 
-              {/* FIR Intelligence Input (Moved Below Requisition) */}
-              <section className="glass p-6 border-indigo-500/20 bg-indigo-500/[0.03]">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
-                    Case Source Intelligence
-                  </h3>
-                  <div className="flex gap-2">
-                    {isEditing ? (
-                      <button
-                        onClick={async () => {
-                          setLoading(true);
-                          try {
-                            setError(null);
-                            const res = await fetch("/api/analyze-fir", {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ text: firText }),
-                            });
-                            const data = await res.json();
-                            if (res.ok) {
-                              setAnalysis(data);
-                              syncToFastAPI(data, firText);
-                              setIsEditing(false);
-                            } else {
-                              setError(data.error || "Failed to analyze FIR location.");
-                              setAnalysis(null);
-                            }
-                          } catch (e) {
-                            console.error(e);
-                            setError("Network error: Failed to connect to intelligence API.");
-                          } finally {
-                            setLoading(false);
-                          }
-                        }}
-                        className="bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold uppercase px-6 py-2 rounded-lg transition-all shadow-[0_0_15px_rgba(16,185,129,0.3)]"
-                      >
-                        ✓ DONE & SYNC
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => setIsEditing(true)}
-                        className="bg-white/5 hover:bg-white/10 text-slate-300 text-[10px] font-bold uppercase px-4 py-2 rounded-lg border border-white/10 transition-all"
-                      >
-                        ✎ EDIT FIR
-                      </button>
-                    )}
-                  </div>
-                </div>
-                {isEditing ? (
-                  <textarea
-                    value={firText}
-                    onChange={(e) => setFirText(e.target.value)}
-                    className="w-full h-40 bg-black/40 border border-indigo-500/30 rounded-xl p-4 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 transition-all font-mono leading-relaxed"
-                    placeholder="Enter FIR text for strategic analysis..."
-                  />
-                ) : (
-                  <div className="bg-black/20 rounded-xl p-4 border border-white/5">
-                    <p className="text-xs text-slate-400 font-mono italic truncate">
-                      {firText || "No intelligence source loaded."}
-                    </p>
-                  </div>
-                )}
-              </section>
-
               {/* Legal Sections */}
-              <div className="glass p-8 border-t-4 border-t-fuchsia-600 bg-fuchsia-600/[0.02]">
+              <div className="legal-field story-reveal glass p-8 border-t-4 border-t-fuchsia-600 bg-fuchsia-600/[0.02]" data-story>
                 <div className="flex items-center justify-between mb-8">
                   <h3 className="text-2xl font-bold text-white flex items-center gap-3">
                     <span className="w-2 h-7 bg-fuchsia-600 rounded-full"></span>
@@ -623,7 +614,7 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
                   {(analysis.ipc_sections || []).map((s, i) => (
                     <div
                       key={i}
-                      className={`group relative glass p-6 rounded-xl border-white/5 transition-all duration-300 cursor-help ${showLegalDetails
+                      className={`legal-clause group relative glass p-6 rounded-xl border-white/5 transition-all duration-300 cursor-help ${showLegalDetails
                         ? 'border-fuchsia-500/40 bg-fuchsia-500/[0.05]'
                         : 'hover:border-fuchsia-500/40 hover:bg-fuchsia-500/[0.05]'
                         }`}
@@ -663,13 +654,13 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
               </div>
 
               {/* Investigation Roadmap */}
-              <div className="glass p-6">
+              <div className="roadmap-rail story-reveal glass p-6" data-story>
                 <h3 className="text-lg font-semibold mb-6 flex items-center gap-2 underline decoration-indigo-500/50 underline-offset-8">
                   Investigation Roadmap
                 </h3>
                 <div className="space-y-6">
                   {analysis.investigation_roadmap.map((step, i) => (
-                    <div key={i} className="flex gap-4 group">
+                    <div key={i} className="roadmap-step flex gap-4 group">
                       <div className="flex flex-col items-center">
                         <div className="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-xs font-bold text-indigo-400 group-hover:bg-indigo-500 group-hover:text-white transition-all cursor-default">
                           {i + 1}
@@ -684,8 +675,8 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="glass p-6 border-indigo-500/10">
+              <div className="intel-constellation story-reveal grid grid-cols-1 lg:grid-cols-2 gap-6" data-story>
+                <div className="suggestion-field glass p-6 border-indigo-500/10">
                   <h3 className="text-sm font-bold text-indigo-400 uppercase tracking-widest mb-4">Strategic Suggestions</h3>
                   <ul className="space-y-4">
                     {analysis.ai_investigation_suggestions.map((suggest, i) => (
@@ -774,7 +765,7 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
         <div className="fixed bottom-3 right-2 z-[2100]">
           <button
             onClick={() => setIsChatOpen(true)}
-            className="group relative flex items-center gap-3 px-6 py-4 rounded-xl font-bold uppercase tracking-widest text-[10px] transition-all duration-500 bg-indigo-600 text-white shadow-[0_10px_30px_rgba(99,102,241,0.4)] hover:shadow-[0_15px_40px_rgba(99,102,241,0.6)] hover:-translate-y-1"
+            className="ai-orb group relative flex items-center gap-3 px-6 py-4 rounded-xl font-bold uppercase tracking-widest text-[10px] transition-all duration-500 bg-indigo-600 text-white shadow-[0_10px_30px_rgba(99,102,241,0.4)] hover:shadow-[0_15px_40px_rgba(99,102,241,0.6)] hover:-translate-y-1"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="group-hover:rotate-12 transition-transform"><path d="M12 8V4H8" /><rect width="16" height="12" x="4" y="8" rx="2" /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path d="M9 13v2" /></svg>
             Consult AI Strategist

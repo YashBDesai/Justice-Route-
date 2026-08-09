@@ -274,6 +274,7 @@ export default function MapView({
 
   return (
     <div className="relative group/map rounded-xl overflow-hidden border border-white/10 shadow-2xl h-full flex-1 flex flex-col min-h-[580px]">
+      <div className="map-sweep" aria-hidden="true" />
       <MapContainer
         key="leaflet-crime-map"
         center={[cLat, cLng]}
