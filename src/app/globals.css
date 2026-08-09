@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+:root {
+  --background: #0a0a0c;
+  --foreground: #f0f0f5;
+  --primary: #6366f1;
+  --primary-glow: rgba(99, 102, 241, 0.4);
+  --secondary: #1e1e24;
+  --accent: #f472b6;
+  --card-bg: rgba(255, 255, 255, 0.03);
+  --card-border: rgba(255, 255, 255, 0.1);
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+.glass {
+  background: var(--card-bg);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--card-border);
+  border-radius: 1rem;
+}
+
+.glow-primary {
+  box-shadow: 0 0 20px var(--primary-glow);
+}
+
+.gradient-text {
+  background: linear-gradient(135deg, #a5b4fc 0%, #6366f1 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.custom-div-icon {
+  background: transparent !important;
+  border: none !important;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--background);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #333;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #444;
+}
+
+/* --- Forensic Chatbot Markdown Styling (Standardized for text-sm) --- */
+.prose-sm h2 {
+  font-size: 0.95rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #d946ef; /* fuchsia-500 */
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid rgba(217, 70, 239, 0.2);
+  padding-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prose-sm h2::before {
+  content: "";
+  width: 4px;
+  height: 14px;
+  background: #d946ef;
+  border-radius: 99px;
+}
+
+.prose-sm p {
+  margin-bottom: 0.85rem;
+  line-height: 1.65;
+  font-size: 0.9rem;
+}
+
+.prose-sm ul, .prose-sm ol {
+  padding-left: 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.prose-sm li {
+  margin-bottom: 0.6rem;
+  font-size: 0.9rem;
+}
+
+.prose-sm ul li {
+  list-style-type: disc;
+  color: #cbd5e1;
+}
+
+.prose-sm ol li {
+  list-style-type: decimal;
+  color: #cbd5e1;
+  font-weight: 500;
+}
+
+.prose-sm strong {
+  color: #fff;
+  font-weight: 700;
+}
