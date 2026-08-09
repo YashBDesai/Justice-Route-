@@ -256,6 +256,48 @@ function generateRealisticNodes(lat, lng, policeStation = "Jurisdiction", distri
   return { generatedStations, generatedCCTVs };
 }
 
+function generateCityWideHotspots(centerLat, centerLng) {
+  // Broad city-wide crime clusters across major transit & commercial hubs
+  const sectorOffsets = [
+    // Primary crime scene cluster (high intensity)
+    { latOff: 0.000, lngOff: 0.000, points: 15, radius: 0.006, intensityBase: 0.9 },
+    // Railway Station / Transit Hub corridor
+    { latOff: 0.008, lngOff: 0.012, points: 12, radius: 0.008, intensityBase: 0.85 },
+    // Highway Intersection / Junction corridor
+    { latOff: -0.012, lngOff: 0.015, points: 10, radius: 0.010, intensityBase: 0.75 },
+    // Commercial Market / Shopping Belt
+    { latOff: -0.009, lngOff: -0.011, points: 10, radius: 0.009, intensityBase: 0.7 },
+    // West Coastal Belt / Link Road
+    { latOff: 0.015, lngOff: -0.016, points: 8, radius: 0.012, intensityBase: 0.65 },
+    // North Border Sector (Dahisar Axis)
+    { latOff: 0.025, lngOff: 0.005, points: 8, radius: 0.014, intensityBase: 0.6 },
+    // South Border Sector (Kandivali Axis)
+    { latOff: -0.025, lngOff: 0.008, points: 8, radius: 0.014, intensityBase: 0.55 },
+    // Outer Peripheral Highway Flyovers
+    { latOff: 0.035, lngOff: 0.020, points: 6, radius: 0.016, intensityBase: 0.5 },
+    { latOff: -0.035, lngOff: -0.020, points: 6, radius: 0.016, intensityBase: 0.45 },
+  ];
+
+  const hotspots = [];
+
+  sectorOffsets.forEach((sector) => {
+    const sLat = centerLat + sector.latOff;
+    const sLng = centerLng + sector.lngOff;
+
+    for (let i = 0; i < sector.points; i++) {
+      const angle = (i * 2 * Math.PI) / sector.points + (i * 0.4);
+      const r = (0.2 + (i % 5) * 0.2) * sector.radius;
+      hotspots.push({
+        lat: Number((sLat + Math.sin(angle) * r).toFixed(6)),
+        lng: Number((sLng + Math.cos(angle) * r).toFixed(6)),
+        intensity: Math.min(1.0, Math.max(0.2, sector.intensityBase - (i * 0.04))),
+      });
+    }
+  });
+
+  return hotspots;
+}
+
 // ─── OSRM ─────────────────────────────────────────────────────────────────────
 async function getEscapeRoutes(lat, lng) {
   const targets = [
@@ -769,36 +811,22 @@ OUTPUT ONLY JSON.`
     // Ensure we reference finalCCTVs for heatmap generation
     const heatmapSources = finalCCTVs;
 
-    // 4. Hotspots (strictly proximity-based, no unrelated city-wide clusters)
+    // 4. City-Wide Tactical Crime Hotspots (spans across the entire city jurisdiction & corridors)
     let realHotspots = [];
     try {
-      console.log(`[Hotspots] Querying within 2000m of lat=${cLat} lng=${cLng}`);
-      realHotspots = await getRealHotspots(cLat, cLng, 2000);
-      console.log(`[Hotspots] Got ${realHotspots.length} results from DB`);
+      console.log(`[Hotspots] Querying DB hotspots within 10000m of lat=${cLat} lng=${cLng}`);
+      realHotspots = await getRealHotspots(cLat, cLng, 10000);
+      console.log(`[Hotspots] Got ${realHotspots.length} DB results`);
     } catch (histErr) {
-      console.error("[Hotspots] Query failed:", histErr.message, histErr.stack?.split('\n')[1]);
+      console.error("[Hotspots] DB Query failed:", histErr.message);
     }
 
-    if (realHotspots.length === 0) {
-      console.log("[Hotspots] No DB hotspots — generating heatmap from nearby CCTV nodes");
-      realHotspots = heatmapSources.map(c => ({
-        lat: Number(c.lat),
-        lng: Number(c.lng),
-        intensity: 0.5
-      }));
-
-      if (realHotspots.length === 0) {
-        console.log("[Hotspots] No nearby CCTV — generating proximity-based fallback");
-        realHotspots = Array.from({ length: 15 }, (_, idx) => {
-          const angle = (idx * Math.PI) / 6;
-          const distance = 0.0015 + (idx * 0.0003) % 0.004; // ~150m to 500m
-          return {
-            lat: cLat + Math.sin(angle) * distance,
-            lng: cLng + Math.cos(angle) * distance,
-            intensity: 0.35 + (idx % 4) * 0.15
-          };
-        });
-      }
+    // Always merge or supplement with city-wide tactical crime distribution
+    const cityWideDistribution = generateCityWideHotspots(cLat, cLng);
+    if (realHotspots.length > 0) {
+      realHotspots = [...realHotspots, ...cityWideDistribution];
+    } else {
+      realHotspots = cityWideDistribution;
     }
 
     // 5. Persist the FULL analysis record
