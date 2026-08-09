@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import ForensicChatbot from "@/components/ForensicChatbot";
 import OccurrenceInfo from "@/components/OccurrenceInfo";
-
+import GoldenHourControls from "@/components/GoldenHourControls";
 
 // Dynamically import MapView to disable SSR
 const MapView = dynamic(() => import("@/components/MapView"), {
@@ -23,6 +23,11 @@ export default function Home() {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [selectedCCTVLocation, setSelectedCCTVLocation] = useState("");
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+
+  // Golden Hour Simulation State
+  const [escapeMode, setEscapeMode] = useState("vehicle");
+  const [sliderMinutes, setSliderMinutes] = useState(10);
+  const [comparisonActive, setComparisonActive] = useState(false);
 
   const CCTV_SOURCES = [
     "ATM Camera (High Angle)",
@@ -169,6 +174,15 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
     fetchInitialData();
   }, []);
 
+  useEffect(() => {
+    if (analysis?.nearby_cctv_sources?.length > 0) {
+      const urgentNode = analysis.nearby_cctv_sources[0];
+      if (urgentNode && urgentNode.name) {
+        setSelectedCCTVLocation(urgentNode.name);
+      }
+    }
+  }, [analysis]);
+
   const handleGeneratePDF = async (location) => {
     if (!location) return;
     setIsGeneratingPDF(true);
@@ -290,7 +304,7 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
                       Live GPS Sync
                     </span>
                   </div>
-                  <div className="flex-1 rounded-xl overflow-hidden">
+                  <div className="flex-1 rounded-xl overflow-hidden h-full flex flex-col">
                     <MapView
                       center={[
                         parseFloat(analysis.incident_information?.latitude || 19.2045),
@@ -302,6 +316,11 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
                         ...(analysis.map_visualization?.anchor_location ? [{ ...analysis.map_visualization.anchor_location, type: 'Police Station' }] : [])
                       ]}
                       hotspots={analysis.crime_hotspot_heatmap || []}
+                      goldenHourProps={{
+                        mode: escapeMode,
+                        sliderMinutes,
+                        comparisonActive,
+                      }}
                       onCCTVSelect={(source) => setSelectedCCTVLocation(source)}
                       cctvSources={CCTV_SOURCES}
                       selectedSource={selectedCCTVLocation}
@@ -310,8 +329,18 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
                   </div>
                 </div>
 
-                {/* Right: stacked stat cards (lg:col-span-1) */}
+                {/* Right: stacked stat cards & Golden Hour controls (lg:col-span-1) */}
                 <div className="lg:col-span-1 flex flex-col gap-6 justify-between">
+                  {/* Golden Hour Control Panel */}
+                  <GoldenHourControls
+                    mode={escapeMode}
+                    setMode={setEscapeMode}
+                    sliderMinutes={sliderMinutes}
+                    setSliderMinutes={setSliderMinutes}
+                    comparisonActive={comparisonActive}
+                    setComparisonActive={setComparisonActive}
+                    hasFIR={!!analysis}
+                  />
                   {/* Card 1: Active Surveillance */}
                   <div className="flex-1 glass p-6 border-l-4 border-l-indigo-500 bg-white/[0.01] hover:bg-white/[0.02] transition-all flex flex-col justify-between group shadow-[0_4px_20px_rgba(74,14,103,0.05)] hover:shadow-[0_4px_25px_rgba(74,14,103,0.15)]">
                     <div>
@@ -450,8 +479,18 @@ Recorded on 14 March 2026 at 05:12:42 HRS  `;
                           onChange={(e) => setSelectedCCTVLocation(e.target.value)}
                           className="w-full bg-black/40 border border-fuchsia-500/20 rounded-lg px-3 py-2 text-xs text-fuchsia-300 font-bold focus:outline-none focus:border-fuchsia-500/50 transition-all cursor-pointer"
                         >
-                          <option value="" className="bg-slate-900 text-slate-400">Select Node Type...</option>
-                          {CCTV_SOURCES.map(s => <option key={s} value={s} className="bg-slate-900 text-white">{s}</option>)}
+                          <option value="" className="bg-slate-900 text-slate-400">Select Target Camera Node...</option>
+                          {(analysis?.nearby_cctv_sources || []).map((node, idx) => {
+                            const symbol = node.urgency === 'CRITICAL' ? '🔴 CRITICAL' : node.urgency === 'WARNING' ? '🟠 URGENT' : '🟢 SAFE';
+                            return (
+                              <option key={idx} value={node.name} className="bg-slate-900 text-white">
+                                {symbol} {node.name} (DVR: {node.retentionDays}d loop)
+                              </option>
+                            );
+                          })}
+                          {(!analysis?.nearby_cctv_sources || analysis.nearby_cctv_sources.length === 0) &&
+                            CCTV_SOURCES.map(s => <option key={s} value={s} className="bg-slate-900 text-white">{s}</option>)
+                          }
                         </select>
                       </div>
                       <div className="flex justify-between items-center bg-white/[0.03] p-2 rounded-lg">

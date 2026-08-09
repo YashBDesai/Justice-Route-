@@ -3,6 +3,7 @@ import aiClient from "@/lib/ai-client";
 import legalSections from "@/lib/legal_sections.json";
 import { OpenLocationCode } from "open-location-code";
 import sql from "@/lib/db";
+import { enrichWithExpiry } from "@/lib/retentionPolicy";
 
 // ✅ ADDED AT THE VERY TOP
 function sanitizeAddress(text) {
@@ -758,6 +759,12 @@ OUTPUT ONLY JSON.`
       const dup = finalStations.some(fs => Math.abs(fs.lat - s.lat) < 0.0001 && Math.abs(fs.lng - s.lng) < 0.0001);
       if (!dup) finalStations.push(s);
     });
+
+    // Enrich finalCCTVs with live retention decay policy & urgency levels
+    const occurrenceDateTime = parsed.occurrence_of_offence?.date_from || parsed.fir_date || new Date().toISOString();
+    finalCCTVs = enrichWithExpiry(finalCCTVs, occurrenceDateTime);
+    // Sort by hoursLeft ascending (most urgent first)
+    finalCCTVs.sort((a, b) => (a.hoursLeft ?? 0) - (b.hoursLeft ?? 0));
 
     // Ensure we reference finalCCTVs for heatmap generation
     const heatmapSources = finalCCTVs;

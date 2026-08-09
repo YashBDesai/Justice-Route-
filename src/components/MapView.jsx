@@ -5,6 +5,10 @@ import { MapContainer, TileLayer, Marker, Popup, useMap, ZoomControl } from "rea
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
+import { getTimeLeft, formatCountdown } from "@/lib/retentionPolicy";
+
+import GoldenHourSimulator from "@/components/GoldenHourSimulator";
+
 // ─── High-Contrast Tactical SVG DivIcons ─────────────────────────────────────
 const createCrimeSceneIcon = () =>
   L.divIcon({
@@ -20,6 +24,33 @@ const createCrimeSceneIcon = () =>
     popupAnchor: [0, -18],
   });
 
+const createCriticalSurveillanceIcon = () =>
+  L.divIcon({
+    className: "custom-div-icon",
+    html: `<div style="position:relative; width:36px; height:36px; display:flex; align-items:center; justify-content:center;">
+      <div style="position:absolute; width:36px; height:36px; background:rgba(239,68,68,0.5); border-radius:50%; animation:ping 1.2s infinite;"></div>
+      <div style="position:relative; width:28px; height:28px; background:#ef4444; border:3px solid #ffffff; border-radius:50%; box-shadow:0 0 20px rgba(239,68,68,1); display:flex; align-items:center; justify-content:center;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </div>
+    </div>`,
+    iconSize: [36, 36],
+    iconAnchor: [18, 18],
+    popupAnchor: [0, -18],
+  });
+
+const createWarningSurveillanceIcon = () =>
+  L.divIcon({
+    className: "custom-div-icon",
+    html: `<div style="position:relative; width:34px; height:34px; display:flex; align-items:center; justify-content:center;">
+      <div style="position:relative; width:27px; height:27px; background:#f59e0b; border:2.5px solid #ffffff; border-radius:50%; box-shadow:0 0 16px rgba(245,158,11,1); display:flex; align-items:center; justify-content:center;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </div>
+    </div>`,
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
+    popupAnchor: [0, -17],
+  });
+
 const createSurveillanceIcon = () =>
   L.divIcon({
     className: "custom-div-icon",
@@ -32,6 +63,43 @@ const createSurveillanceIcon = () =>
     iconAnchor: [16, 16],
     popupAnchor: [0, -16],
   });
+
+// ─── Live Countdown Badge ───────────────────────────────────────────────────
+function CountdownBadge({ expiresAt, urgency }) {
+  const [timeLeft, setTimeLeft] = React.useState(() => getTimeLeft(expiresAt));
+
+  React.useEffect(() => {
+    if (!expiresAt) return;
+    const timer = setInterval(() => {
+      setTimeLeft(getTimeLeft(expiresAt));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [expiresAt]);
+
+  let badgeColor = "bg-emerald-600 text-white";
+  let icon = "🟢 SAFE";
+  if (urgency === "CRITICAL" || timeLeft.hours <= 24) {
+    badgeColor = "bg-red-600 text-white animate-pulse shadow-[0_0_12px_rgba(239,68,68,0.9)]";
+    icon = "🔴 CRITICAL";
+  } else if (urgency === "WARNING" || timeLeft.hours <= 72) {
+    badgeColor = "bg-amber-600 text-white shadow-md";
+    icon = "🟠 URGENT";
+  }
+
+  return (
+    <div className="mt-3 pt-2.5 border-t-2 border-slate-200">
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        <span className="text-xs font-black text-slate-700 uppercase tracking-tight">DVR RETENTION LOOP</span>
+        <span className={`inline-block px-2.5 py-1 rounded-md text-xs font-black uppercase ${badgeColor}`}>
+          {icon}
+        </span>
+      </div>
+      <div className="bg-slate-950 text-emerald-300 font-mono text-sm sm:text-base font-black py-2 px-3 rounded-lg text-center border-2 border-emerald-500/40 tracking-wider shadow-inner">
+        ⏱ {formatCountdown(timeLeft)}
+      </div>
+    </div>
+  );
+}
 
 const createPoliceIcon = () =>
   L.divIcon({
@@ -193,6 +261,7 @@ export default function MapView({
   center = [19.2045, 72.871],
   markers = [],
   hotspots = [],
+  goldenHourProps = {},
   onGenerateLetter = () => {},
 }) {
   const cLat = parseFloat(center[0] || 19.2045);
@@ -204,15 +273,15 @@ export default function MapView({
   }, [markers]);
 
   return (
-    <div className="relative group/map rounded-xl overflow-hidden border border-white/10 shadow-2xl">
+    <div className="relative group/map rounded-xl overflow-hidden border border-white/10 shadow-2xl h-full flex-1 flex flex-col min-h-[580px]">
       <MapContainer
         key="leaflet-crime-map"
         center={[cLat, cLng]}
         zoom={13}
         scrollWheelZoom={false}
         zoomControl={false}
-        style={{ height: "520px", width: "100%" }}
-        className="z-0"
+        style={{ height: "100%", minHeight: "580px", width: "100%" }}
+        className="z-0 flex-1"
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -224,6 +293,14 @@ export default function MapView({
         <HeatmapLayer points={hotspots} center={[cLat, cLng]} />
         <MapUpdater center={[cLat, cLng]} />
 
+        {/* Golden Hour Radius Simulation Overlay */}
+        <GoldenHourSimulator
+          crimeScene={{ lat: cLat, lng: cLng }}
+          mode={goldenHourProps?.mode || "vehicle"}
+          sliderMinutes={goldenHourProps?.sliderMinutes || 10}
+          comparisonActive={goldenHourProps?.comparisonActive || false}
+        />
+
         {/* Tactical Surveillance & Police Pins */}
         {combinedMarkers.map((marker, idx) => {
           const isPolice = marker.type === "Police Station" || marker.type === "police";
@@ -233,6 +310,10 @@ export default function MapView({
             icon = createPoliceIcon();
           } else if (isHospital) {
             icon = createHospitalIcon();
+          } else if (marker.urgency === "CRITICAL" || (marker.hoursLeft != null && marker.hoursLeft <= 24)) {
+            icon = createCriticalSurveillanceIcon();
+          } else if (marker.urgency === "WARNING" || (marker.hoursLeft != null && marker.hoursLeft <= 72)) {
+            icon = createWarningSurveillanceIcon();
           } else {
             icon = createSurveillanceIcon();
           }
@@ -252,23 +333,26 @@ export default function MapView({
               key={`${marker.name || "node"}-${idx}`}
               position={[mLat, mLng]}
               icon={icon}
-              zIndexOffset={isPolice ? 750 : isHospital ? 600 : 500}
+              zIndexOffset={isPolice ? 750 : isHospital ? 600 : marker.urgency === "CRITICAL" ? 900 : 500}
             >
               <Popup>
-                <div className="text-xs p-1 min-w-[140px]">
-                  <p className="font-black text-slate-900 text-sm mb-0.5">{marker.name}</p>
-                  <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase text-white ${isPolice ? 'bg-amber-600' : isHospital ? 'bg-emerald-600' : 'bg-blue-600'}`}>
-                    {isPolice ? 'Police Station' : isHospital ? 'Hospital Node' : 'Surveillance Node'}
+                <div className="text-sm p-1.5 min-w-[220px]">
+                  <p className="font-extrabold text-slate-900 text-base mb-1 leading-snug">{marker.name}</p>
+                  <span className={`inline-block px-2.5 py-1 rounded-md text-xs font-black uppercase tracking-wide text-white shadow-sm ${isPolice ? 'bg-amber-600' : isHospital ? 'bg-emerald-600' : marker.urgency === 'CRITICAL' ? 'bg-red-600 animate-pulse' : marker.urgency === 'WARNING' ? 'bg-amber-600' : 'bg-blue-600'}`}>
+                    {isPolice ? 'Police Station' : isHospital ? 'Hospital Node' : marker.type || 'Surveillance Node'}
                   </span>
                   {marker.distance_meters && (
-                    <p className="text-[11px] text-emerald-600 font-bold mt-1.5">
+                    <p className="text-xs text-emerald-700 font-extrabold mt-2 flex items-center gap-1">
                       📍 {(marker.distance_meters / 1000).toFixed(2)} km from crime scene
                     </p>
+                  )}
+                  {!isPolice && !isHospital && marker.expiresAt && (
+                    <CountdownBadge expiresAt={marker.expiresAt} urgency={marker.urgency} />
                   )}
                   {!isPolice && !isHospital && (
                     <button
                       onClick={() => onGenerateLetter(marker.name)}
-                      className="mt-2.5 w-full block text-center bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] uppercase py-1.5 px-3 rounded-lg transition-colors border-none cursor-pointer"
+                      className="mt-3 w-full block text-center bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs uppercase py-2.5 px-4 rounded-xl transition-all shadow-md border-none cursor-pointer tracking-wider"
                     >
                       📄 Generate CCTV Request
                     </button>
