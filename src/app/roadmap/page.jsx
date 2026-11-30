@@ -17,7 +17,11 @@ export default function RoadmapPage() {
       fir_text: currentFir.fir_text || "Historical Record",
       roadmap: Array.isArray(currentFir.investigation_roadmap) 
         ? currentFir.investigation_roadmap.map((step, idx) => ({
-            step_id: idx+1, title: "Step", description: step, status: "pending", priority: "high"
+            step_id: idx + 1,
+            title: typeof step === "object" ? step.action : (step.split(": ")[0] || "Step"),
+            description: typeof step === "object" ? `${step.action}: ${step.why}` : step,
+            status: "pending",
+            priority: typeof step === "object" ? (step.priority?.toLowerCase() || "high") : "high"
           }))
         : [],
       generated_at: new Date().toISOString(),

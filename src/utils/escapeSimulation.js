@@ -3,7 +3,7 @@
 export const ESCAPE_SPEEDS_KMPH = {
   foot: 5,
   bike: 20,
-  vehicle: 40,
+  vehicle: 30, // reduced speed for urban traffic conditions
 };
 
 export const ESCAPE_MODE_LABELS = {
@@ -22,10 +22,32 @@ export const DISPATCH_SCENARIOS = {
  * Returns the radius in meters a suspect could have traveled
  * given elapsed time in minutes and escape mode.
  */
+// Traffic congestion and urban obstacle factors for realistic search radii
+export const TRAFFIC_FACTOR = {
+  foot: 0.9,
+  bike: 0.85,
+  vehicle: 0.7,
+};
+
+// Further reduction after prolonged travel due to stops, traffic lights, etc.
+export const OBSTACLE_FACTOR = (minutesElapsed) => {
+  // Reduce radius by 30% after 15 minutes, 40% after 30 minutes
+  if (minutesElapsed > 30) return 0.6;
+  if (minutesElapsed > 15) return 0.7;
+  return 1.0;
+};
+
+/**
+ * Returns the radius in meters a suspect could have traveled
+ * given elapsed time in minutes and escape mode, adjusted for traffic and obstacles.
+ */
 export function getSearchRadiusMeters(minutesElapsed, mode = "vehicle") {
-  const speedKmph = ESCAPE_SPEEDS_KMPH[mode] ?? ESCAPE_SPEEDS_KMPH.vehicle;
+  const baseSpeed = ESCAPE_SPEEDS_KMPH[mode] ?? ESCAPE_SPEEDS_KMPH.vehicle;
+  const traffic = TRAFFIC_FACTOR[mode] ?? 1;
+  const speedKmph = baseSpeed * traffic;
   const speedMetersPerMin = (speedKmph * 1000) / 60;
-  return speedMetersPerMin * minutesElapsed;
+  const obstacle = OBSTACLE_FACTOR(minutesElapsed);
+  return speedMetersPerMin * minutesElapsed * obstacle;
 }
 
 /**
