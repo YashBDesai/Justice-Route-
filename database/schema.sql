@@ -114,3 +114,14 @@ create table inquest_reports (
 
   uidb_number text
 );
+
+-- Enable Row-Level Security on all public tables so Supabase PostgREST API
+-- (anon / authenticated roles) cannot read or mutate sensitive FIR / PII data.
+-- Server-side Next.js API routes connect via DATABASE_URL (postgres role), which bypasses RLS.
+alter table fir_reports enable row level security;
+alter table fir_sections enable row level security;
+alter table complainants enable row level security;
+alter table complainant_ids enable row level security;
+alter table accused enable row level security;
+alter table properties enable row level security;
+alter table inquest_reports enable row level security;
